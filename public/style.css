@@ -93,7 +93,7 @@ body:not(.mini) .now::before { content: ""; position: absolute; inset: 0 auto 0 
   #offset { padding: 8px 20px; }
   #toast { bottom: 170px; }
 }
-@media (max-width: 640px) {
+@media (max-width: 1040px) {
   body:not(.mini) .bar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 14px; }
   body:not(.mini) .transport { grid-column: 1 / -1; grid-row: 2; }
 }
