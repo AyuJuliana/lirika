@@ -68,7 +68,7 @@ async function lyrics(url) {
   if (!title) return json({ error: 'empty' }, 400);
 
   const lrclib = async (params) => {
-    const res = await get(`https://lrclib.net/api/search?${new URLSearchParams(params)}`, { 'User-Agent': 'senandung-web-player' });
+    const res = await get(`https://lrclib.net/api/search?${new URLSearchParams(params)}`, { 'User-Agent': 'lirika-web-player' });
     if (!res.ok) throw new Error(`lrclib ${res.status}`);
     return res.json();
   };

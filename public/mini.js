@@ -1,6 +1,6 @@
 import { createPlayer, mountNowPlaying } from './shared.js';
 
-const app = (window.opener ?? window.parent).senandung;
+const app = (window.opener ?? window.parent).lirika;
 if (!app?.track()) location.replace('/');
 else {
   const { at, resume } = app.start();

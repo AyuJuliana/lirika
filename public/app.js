@@ -58,6 +58,7 @@ const app = {
   async miniReady(promise) {
     main = { ready, player };
     [ready, player] = [promise, null];
+    if (lyricsFor !== app.track() && app.track().duration) loadLyrics(); // mini dibuka sebelum lagu pernah diputar di halaman utama
     const p = await promise;
     if (ready === promise) player = p;
   },
@@ -72,7 +73,7 @@ const app = {
     if (app.track()) load(at, resume);
   },
 };
-window.senandung = app;
+window.lirika = app;
 
 let toastTimer;
 function toast(text) {
@@ -330,15 +331,15 @@ $('#open-mini').addEventListener('click', async () => {
     // Chrome/Edge: jendela yang selalu di atas aplikasi lain. Browser lain: popup biasa.
     win = window.documentPictureInPicture
       ? await documentPictureInPicture.requestWindow(size)
-      : window.open('/mini', 'senandung-mini', `popup,width=${size.width},height=${size.height}`);
+      : window.open('/mini', 'lirika-mini', `popup,width=${size.width},height=${size.height}`);
   } catch { /* ditangani di bawah */ }
   if (!win) return toast('Browser memblokir mini player. Izinkan popup untuk situs ini, lalu coba lagi.');
   player?.pauseVideo();
   document.body.classList.add('mini-open');
   $('#open-mini span').textContent = 'Tutup mini';
   if (!window.documentPictureInPicture) return;
-  win.senandung = app;
-  win.document.title = 'Senandung';
+  win.lirika = app;
+  win.document.title = 'Lirika';
   win.document.body.style.cssText = 'margin:0;background:#121316';
   // YouTube menolak iframe tanpa referrer, jadi player ditaruh di halaman /mini, bukan langsung di jendela PiP.
   const frame = win.document.createElement('iframe');
