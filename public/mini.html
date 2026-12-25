@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Senandung</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/mini.js"></script>
+</head>
+<body class="mini has-track">
+<section class="stage" aria-label="Video"><div id="player"></div></section>
+<footer class="bar">
+  <div class="now"><strong data-np="title"></strong><span data-np="channel"></span></div>
+  <div class="buttons">
+    <button data-np="prev" class="icon" aria-label="Lagu sebelumnya"><svg aria-hidden="true" class="fill" viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button data-np="play" class="play" aria-label="Putar"><svg aria-hidden="true" class="fill" viewBox="0 0 24 24"><path class="on" d="M7 4v16l13-8z"/><path class="off" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+    <button data-np="next" class="icon" aria-label="Lagu berikutnya"><svg aria-hidden="true" class="fill" viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  </div>
+  <div class="seek"><span data-np="time">0:00</span><input data-np="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Posisi lagu"><span data-np="total">0:00</span></div>
+</footer>
+<section class="lyrics" aria-label="Lirik"><div data-np="lyrics" class="lines" tabindex="0"></div></section>
+</body>
+</html>

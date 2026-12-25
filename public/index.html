@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Senandung</title>
+<meta name="description" content="Putar lagu dari YouTube sambil lihat liriknya.">
+<meta name="theme-color" content="#121316">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body data-tab="search">
+<svg hidden>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+<template id="row"><li><button class="pick"><img alt="" width="64" height="36" loading="lazy"><span><span class="name"></span><span class="by"></span></span></button><button class="icon"><svg aria-hidden="true"><use/></svg></button></li></template>
+
+<section class="search" aria-label="Cari lagu">
+  <h1>Senandung</h1>
+  <form id="search" role="search">
+    <input id="q" type="search" aria-label="Judul lagu, artis, atau link YouTube" placeholder="Lagu, artis, atau link YouTube" autocomplete="off" maxlength="200">
+    <button>Cari</button>
+  </form>
+  <p id="search-note" class="note" role="status">Cari judul lagu atau artis, atau tempel link YouTube.</p>
+  <ul id="results" class="tracks"></ul>
+</section>
+
+<section class="lyrics" aria-label="Lirik">
+  <div data-np="lyrics" class="lines" tabindex="0"></div>
+  <div id="offset" hidden>
+    <span>Lirik kurang pas?</span>
+    <button data-step="-0.5">Majukan</button>
+    <button data-step="0.5">Mundurkan</button>
+    <output></output>
+  </div>
+</section>
+
+<section class="stage" aria-label="Video">
+  <div id="player"></div>
+  <p class="empty">Videonya tampil di sini.</p>
+  <p class="in-mini">Lagi diputar di mini player.</p>
+</section>
+
+<section class="queue" aria-label="Antrean">
+  <header><h2>Antrean</h2><button id="clear" hidden>Kosongkan</button></header>
+  <p id="queue-empty" class="note">Tekan tombol tambah di hasil pencarian untuk mengisi antrean.</p>
+  <ol id="queue-list" class="tracks"></ol>
+</section>
+
+<footer class="bar">
+  <div class="now"><strong data-np="title"></strong><span data-np="channel"></span></div>
+  <div class="transport">
+    <div class="buttons">
+      <button data-np="prev" class="icon" aria-label="Lagu sebelumnya"><svg aria-hidden="true" class="fill" viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button data-np="play" class="play" aria-label="Putar"><svg aria-hidden="true" class="fill" viewBox="0 0 24 24"><path class="on" d="M7 4v16l13-8z"/><path class="off" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button data-np="next" class="icon" aria-label="Lagu berikutnya"><svg aria-hidden="true" class="fill" viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    </div>
+    <div class="seek"><span data-np="time">0:00</span><input data-np="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Posisi lagu"><span data-np="total">0:00</span></div>
+  </div>
+  <button id="open-mini" disabled>Mini player</button>
+</footer>
+
+<nav id="tabs" aria-label="Panel">
+  <button data-tab="search" aria-pressed="true">Cari</button>
+  <button data-tab="lyrics" aria-pressed="false">Lirik</button>
+  <button data-tab="queue" aria-pressed="false">Antrean</button>
+</nav>
+<p id="toast" role="status"></p>
+</body>
+</html>
