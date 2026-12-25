@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { guessSong, pickLyrics } from '../src/lyrics.js';
+import { nextIndex, shuffled, unshuffled } from '../public/queue.js';
 import { parseLrc, videoId } from '../public/shared.js';
 
 const call = (path, env = {}) => worker.fetch(new Request(`http://localhost${path}`), env);
@@ -51,4 +52,22 @@ test('search: tanpa key, sukses, dan kuota habis', async (t) => {
 
   mock.mock.mockImplementation(async () => Response.json({ error: { message: 'API key not valid. Please pass a valid API key.', errors: [{ reason: 'badRequest' }] } }, { status: 400 }));
   assert.equal((await (await call('/api/search?q=a', { YOUTUBE_API_KEY: 'uji' })).json()).error, 'bad_key');
+});
+
+test('acak: lagu aktif tetap, semua lagu ada, dan urutan asli bisa kembali', () => {
+  const asli = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id }));
+  const acak = shuffled([...asli], 2);
+  assert.equal(acak.queue[acak.index].id, 'c');
+  assert.deepEqual(acak.queue.map((t) => t.id).sort(), ['a', 'b', 'c', 'd', 'e']);
+  acak.queue.push({ id: 'baru1' }, { id: 'baru2' });
+  const balik = unshuffled(acak.queue, acak.index);
+  assert.deepEqual(balik.queue.map((t) => t.id), ['a', 'b', 'c', 'd', 'e', 'baru1', 'baru2']);
+  assert.equal(balik.index, 2);
+});
+
+test('ulang: hanya mode semua yang kembali ke awal', () => {
+  assert.equal(nextIndex(0, 3, 'off'), 1);
+  assert.equal(nextIndex(2, 3, 'off'), -1);
+  assert.equal(nextIndex(2, 3, 'all'), 0);
+  assert.equal(nextIndex(-1, 0, 'all'), -1);
 });

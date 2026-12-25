@@ -14,6 +14,7 @@
 <body data-tab="search">
 <svg hidden>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 </svg>
 <template id="row"><li><button class="pick"><img alt="" width="64" height="36" loading="lazy"><span><span class="name"></span><span class="by"></span></span></button><button class="icon"><svg aria-hidden="true"><use/></svg></button></li></template>
@@ -26,6 +27,17 @@
   </form>
   <p id="search-note" class="note" role="status">Cari judul lagu atau artis, atau tempel link YouTube.</p>
   <ul id="results" class="tracks"></ul>
+</section>
+
+<section class="playlists" aria-label="Playlist">
+  <header><h2 id="pl-title">Playlist</h2><button id="pl-back" hidden>Kembali</button></header>
+  <form id="pl-form">
+    <input id="pl-name" aria-label="Nama playlist" placeholder="Nama playlist" autocomplete="off" maxlength="60" required>
+    <button>Simpan antrean</button>
+  </form>
+  <div id="pl-actions" hidden><button id="pl-play">Putar</button><button id="pl-add">Tambah lagu ini</button><button id="pl-delete">Hapus</button></div>
+  <p id="pl-note" class="note"></p>
+  <ul id="pl-list" class="tracks"></ul>
 </section>
 
 <section class="lyrics" aria-label="Lirik">
@@ -54,9 +66,11 @@
   <div class="now"><strong data-np="title"></strong><span data-np="channel"></span></div>
   <div class="transport">
     <div class="buttons">
+      <button id="shuffle" class="icon mode" aria-label="Acak" title="Acak"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
       <button data-np="prev" class="icon" aria-label="Lagu sebelumnya"><svg aria-hidden="true" class="fill" viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
       <button data-np="play" class="play" aria-label="Putar"><svg aria-hidden="true" class="fill" viewBox="0 0 24 24"><path class="on" d="M7 4v16l13-8z"/><path class="off" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
       <button data-np="next" class="icon" aria-label="Lagu berikutnya"><svg aria-hidden="true" class="fill" viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <button id="repeat" class="icon mode"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/><path class="satu" d="M10.5 10.5L12.5 9.5V14.5"/></svg></button>
     </div>
     <div class="seek"><span data-np="time">0:00</span><input data-np="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Posisi lagu"><span data-np="total">0:00</span></div>
   </div>
@@ -65,6 +79,7 @@
 
 <nav id="tabs" aria-label="Panel">
   <button data-tab="search" aria-pressed="true">Cari</button>
+  <button data-tab="playlists" aria-pressed="false">Playlist</button>
   <button data-tab="lyrics" aria-pressed="false">Lirik</button>
   <button data-tab="queue" aria-pressed="false">Antrean</button>
 </nav>

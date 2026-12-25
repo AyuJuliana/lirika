@@ -26,6 +26,7 @@ GitHub Pages tidak cocok karena API key harus disimpan di server (`src/worker.js
 - Jatah bawaan YouTube sekitar 100 pencarian per hari untuk satu key. Siapa pun yang punya link situsnya ikut memakai jatah itu.
 - Mini player yang selalu di atas aplikasi lain butuh Chrome atau Edge. Browser lain memakai popup biasa. Tab utamanya harus tetap terbuka.
 - Browser bisa meminta satu klik putar setelah mini player dibuka.
+- Playlist disimpan di browser yang dipakai, jadi tidak ikut pindah ke perangkat lain dan hilang kalau data situs dihapus.
 - Video selalu ditampilkan karena aturan YouTube melarang pemutar tersembunyi.
 - Lirik dari [LRCLIB](https://lrclib.net). Sebagian lagu belum ada, dan waktunya bisa meleset kalau video punya intro. Pakai tombol Majukan/Mundurkan.
 

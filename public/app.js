@@ -1,11 +1,16 @@
+import { nextIndex, shuffled, unshuffled } from './queue.js';
 import { clock, createPlayer, mountNowPlaying, parseLrc, videoId } from './shared.js';
 
 const $ = (s) => document.querySelector(s);
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* mode privat */ } };
+const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } }; // gagal kalau penyimpanan penuh atau mode privat
 
 let { queue, index } = read('queue', { queue: [], index: -1 });
 const offsets = read('offsets', {});
+const mode = read('mode', { shuffle: false, repeat: 'off' });
+let playlists = read('playlists', []);
+let opened = null; // playlist yang sedang dibuka
+let fails = 0;
 let ready = null; // promise player di jendela yang sedang memutar
 let player = null;
 let main = null; // player halaman utama, disimpan selama mini terbuka
@@ -27,10 +32,15 @@ const app = {
     else if (app.playing()) player.pauseVideo();
     else player?.playVideo();
   },
-  next: () => { if (index + 1 < queue.length) playAt(index + 1); },
+  next() {
+    const i = nextIndex(index, queue.length, mode.repeat);
+    if (i >= 0) playAt(i);
+  },
   prev: () => { if (app.time() > 3 || index < 1) app.seek(0); else playAt(index - 1); },
   onState(state) {
-    if (state === 0) app.next();
+    if (state === 0 && mode.repeat === 'one') { app.seek(0); player?.playVideo(); }
+    else if (state === 0) app.next();
+    if (state === 1) fails = 0;
     const track = app.track();
     if (state === 1 && track && !track.duration) { // lagu dari link: durasi baru ketahuan setelah diputar
       track.duration = Math.round(player?.getDuration() ?? 0);
@@ -41,7 +51,7 @@ const app = {
     toast(code === 153
       ? 'YouTube menolak pemutar ini (error 153). Matikan pemblokir referrer di browser.'
       : `"${app.track()?.title}" nggak boleh diputar di luar YouTube, jadi dilewati.`);
-    if (code !== 153) app.next();
+    if (code !== 153 && ++fails < queue.length) app.next(); // berhenti kalau semua lagu gagal, supaya mode ulang tidak berputar terus
   },
   // Dipanggil mini player
   start: () => ({ at, resume }),
@@ -134,6 +144,8 @@ function changed() {
   $('#open-mini').disabled = !app.track();
   $('#clear').hidden = !queue.length;
   $('#queue-empty').hidden = !!queue.length;
+  $('#pl-form button').disabled = !queue.length;
+  $('#pl-add').disabled = !app.track();
   $('#queue-list').replaceChildren(...queue.map((track, i) => row(track, {
     current: i === index,
     label: `Putar ${track.title}`,
@@ -164,7 +176,7 @@ function stop(newIndex) {
 function row(track, { current, label, onPlay, action }) {
   const li = $('#row').content.firstElementChild.cloneNode(true);
   const [play, side] = li.querySelectorAll('button');
-  li.querySelector('img').src = `https://i.ytimg.com/vi/${track.id}/mqdefault.jpg`;
+  if (track.id) li.querySelector('img').src = `https://i.ytimg.com/vi/${track.id}/mqdefault.jpg`;
   li.querySelector('.name').textContent = track.title;
   li.querySelector('.by').textContent = [track.channel, track.duration && clock(track.duration)].filter(Boolean).join(' · ');
   if (current) li.setAttribute('aria-current', 'true');
@@ -227,6 +239,86 @@ $('#tabs').addEventListener('click', (e) => {
   for (const b of $('#tabs').children) b.setAttribute('aria-pressed', b === e.target);
 });
 
+function renderMode() {
+  $('#shuffle').setAttribute('aria-pressed', mode.shuffle);
+  $('#repeat').setAttribute('aria-pressed', mode.repeat !== 'off');
+  $('#repeat').classList.toggle('one', mode.repeat === 'one');
+  const label = { off: 'Ulang: mati', all: 'Ulang: semua lagu', one: 'Ulang: lagu ini' }[mode.repeat];
+  $('#repeat').setAttribute('aria-label', label);
+  $('#repeat').title = label;
+  write('mode', mode);
+}
+$('#shuffle').addEventListener('click', () => {
+  mode.shuffle = !mode.shuffle;
+  if (queue.length) ({ queue, index } = (mode.shuffle ? shuffled : unshuffled)(queue, index));
+  renderMode();
+  changed();
+});
+$('#repeat').addEventListener('click', () => {
+  mode.repeat = { off: 'all', all: 'one', one: 'off' }[mode.repeat];
+  renderMode();
+});
+
+function playPlaylist(list, i = mode.shuffle ? Math.floor(Math.random() * list.tracks.length) : 0) {
+  if (!list.tracks.length) return;
+  queue = list.tracks.map((track) => ({ ...track }));
+  index = i;
+  if (mode.shuffle) ({ queue, index } = shuffled(queue, index));
+  playAt(index);
+}
+
+function savePlaylists() {
+  if (!write('playlists', playlists)) toast('Playlist nggak bisa disimpan. Penyimpanan browser penuh atau mode privat.');
+  renderPlaylists();
+}
+
+function renderPlaylists() {
+  $('#pl-title').textContent = opened?.name ?? 'Playlist';
+  $('#pl-back').hidden = $('#pl-actions').hidden = !opened;
+  $('#pl-form').hidden = !!opened;
+  const items = opened ? opened.tracks : playlists;
+  $('#pl-note').hidden = !!items.length;
+  $('#pl-note').textContent = opened ? 'Playlist ini kosong.' : 'Isi antrean dulu, lalu simpan jadi playlist di sini.';
+  $('#pl-list').replaceChildren(...(opened
+    ? opened.tracks.map((track, i) => row(track, {
+      label: `Putar ${track.title}`,
+      onPlay: () => playPlaylist(opened, i),
+      action: { icon: 'x', label: `Hapus ${track.title} dari playlist`, run: () => { opened.tracks.splice(i, 1); savePlaylists(); } },
+    }))
+    : playlists.map((list) => row({ id: list.tracks[0]?.id, title: list.name, channel: `${list.tracks.length} lagu` }, {
+      label: `Buka playlist ${list.name}`,
+      onPlay: () => { opened = list; renderPlaylists(); },
+      action: { icon: 'play', label: `Putar playlist ${list.name}`, run: () => playPlaylist(list) },
+    }))));
+}
+
+const saved = ({ id, title, channel, duration }) => ({ id, title, channel, duration });
+$('#pl-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('#pl-name').value.trim();
+  if (!name || !queue.length) return;
+  const old = playlists.find((list) => list.name.toLowerCase() === name.toLowerCase());
+  if (old && !confirm(`Playlist "${old.name}" sudah ada. Ganti isinya dengan antrean sekarang?`)) return;
+  // Simpan urutan asli, bukan urutan acaknya.
+  const tracks = (mode.shuffle ? unshuffled(queue, index).queue : queue).map(saved);
+  if (old) old.tracks = tracks; else playlists.push({ name, tracks });
+  $('#pl-name').value = '';
+  savePlaylists();
+});
+$('#pl-back').addEventListener('click', () => { opened = null; renderPlaylists(); });
+$('#pl-play').addEventListener('click', () => playPlaylist(opened));
+$('#pl-add').addEventListener('click', () => {
+  if (opened.tracks.some((track) => track.id === app.track().id)) return toast('Lagu itu sudah ada di playlist ini.');
+  opened.tracks.push(saved(app.track()));
+  savePlaylists();
+});
+$('#pl-delete').addEventListener('click', () => {
+  if (!confirm(`Hapus playlist "${opened.name}"? Ini nggak bisa dibatalkan.`)) return;
+  playlists = playlists.filter((list) => list !== opened);
+  opened = null;
+  savePlaylists();
+});
+
 let win;
 $('#open-mini').addEventListener('click', async () => {
   if (document.body.classList.contains('mini-open')) return win.close();
@@ -259,3 +351,5 @@ $('#open-mini').addEventListener('click', async () => {
 
 mountNowPlaying(document.body, app);
 changed();
+renderMode();
+renderPlaylists();
