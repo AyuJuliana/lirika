@@ -37,6 +37,9 @@ svg.fill { fill: currentColor; stroke: none; }
 h1 { display: flex; align-items: center; gap: 8px; height: 34px; font-size: 20px; letter-spacing: -.02em; }
 h1 svg { width: 26px; height: 26px; stroke-width: 2.6; }
 h1 .lit { stroke: var(--accent); }
+.credit { grid-area: top; place-self: end start; display: flex; align-items: center; gap: 7px; height: 34px; margin-left: 122px; border-radius: 8px; color: var(--muted); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.credit:hover { color: var(--text); text-decoration: underline; }
+.credit svg { width: 16px; height: 16px; }
 .segmented { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--card); }
 .segmented button { flex: 1; padding: 5px 16px; border-radius: 9px; background: none; color: var(--muted); font-weight: 600; white-space: nowrap; }
 .segmented [aria-pressed=true] { background: var(--softer); color: var(--text); }
@@ -201,8 +204,12 @@ dialog::backdrop { background: rgb(14 11 20 / .6); backdrop-filter: blur(6px); }
   #tabs { grid-area: tabs; display: flex; gap: 2px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
   #tabs button { flex: 1; padding: 8px 4px; background: none; color: var(--muted); font-weight: 600; }
   #tabs [aria-pressed=true] { background: var(--softer); color: var(--text); }
+  /* Layar kecil: di bawah layar pembuka dan panel Cari, karena bagian atas sudah penuh. */
+  .credit { grid-area: panel; place-self: end center; display: none; margin: 0; }
+  body[data-tab=search] .credit, body[data-tab=lyrics]:not(.has-track) .credit { display: flex; z-index: 1; }
+  .search { padding-bottom: 34px; }
   .lines { padding: 28px 14px 30vh; }
-  .welcome { gap: 28px; padding: 12px; }
+  .welcome { gap: 28px; padding: 12px 12px 40px; }
   #toast { bottom: 176px; }
   body:not(.mini) .bar { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 10px 12px; }
   body:not(.mini) .transport { grid-column: 1 / -1; grid-row: 2; }

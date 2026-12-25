@@ -137,3 +137,11 @@ test/          tes otomatis
 ## Kredit
 
 Lirik dari [LRCLIB](https://lrclib.net). Video diputar lewat pemutar resmi YouTube. Judul lagu, lirik, nama orang, dan chat pada gambar di atas adalah data contoh, dengan cuplikan film terbuka dari [Blender Studio](https://studio.blender.org/films/) (CC BY).
+
+---
+
+<div align="center">
+
+Dibuat oleh **Ayu Juliana** 2026 · [github.com/AyuJuliana](https://github.com/AyuJuliana)
+
+</div>
