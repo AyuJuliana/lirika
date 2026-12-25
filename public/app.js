@@ -1,4 +1,5 @@
 import { nextIndex, shuffled, unshuffled } from './queue.js';
+import { avatar, createRoom } from './room.js';
 import { clock, createPlayer, mountNowPlaying, parseLrc, videoId } from './shared.js';
 
 const $ = (s) => document.querySelector(s);
@@ -17,6 +18,8 @@ let main = null; // player halaman utama, disimpan selama mini terbuka
 let at = 0;
 let resume = true;
 let lyricsFor = 0;
+let loaded = null; // lagu yang sedang ada di player
+let solo = null; // antrean sendiri, disimpan selama di room
 
 const app = {
   lyrics: { status: 'idle' },
@@ -25,42 +28,69 @@ const app = {
   time: () => (at = player?.getCurrentTime?.() ?? at),
   duration: () => player?.getDuration?.() || app.track()?.duration || 0,
   playing: () => [1, 3].includes(player?.getPlayerState?.()),
-  seek: (t) => player?.seekTo(Math.max(0, t), true),
+  seek(t) {
+    if (room.code) act({ type: 'seek', uid: app.track()?.uid, pos: Math.max(0, t) });
+    else player?.seekTo(Math.max(0, t), true);
+  },
+  seekLine(t) {
+    if (room.code) toast('Di room, lirik nggak bisa diketuk, supaya lagunya nggak loncat buat semua orang.');
+    else app.seek(t);
+  },
   toggle() {
     if (!app.track()) return;
-    if (!ready) load();
+    if (room.code) {
+      if (!room.playing) act({ type: 'play' });
+      else if (app.playing()) act({ type: 'pause' });
+      else if (loaded === app.track()) follow(); // cuma ketinggalan sendiri, jadi menyusul
+      else load(room.position());
+    } else if (!ready || loaded !== app.track()) load();
     else if (app.playing()) player.pauseVideo();
     else player?.playVideo();
   },
   next() {
+    if (room.code) {
+      if (index === queue.length - 1) toast('Ini lagu terakhir. Tambah lagu dulu, ya.');
+      else act({ type: 'next', uid: app.track()?.uid });
+      return;
+    }
     const i = nextIndex(index, queue.length, mode.repeat);
     if (i >= 0) playAt(i);
   },
   prev: () => { if (app.time() > 3 || index < 1) app.seek(0); else playAt(index - 1); },
   onState(state) {
-    if (state === 0 && mode.repeat === 'one') { app.seek(0); player?.playVideo(); }
+    if (room.code) { if (state === 0 && app.track()) room.send({ type: 'ended', uid: app.track().uid }); }
+    else if (state === 0 && mode.repeat === 'one') { app.seek(0); player?.playVideo(); }
     else if (state === 0) app.next();
     if (state === 1) fails = 0;
     const track = app.track();
     if (state === 1 && track && !track.duration) { // lagu dari link: durasi baru ketahuan setelah diputar
       track.duration = Math.round(player?.getDuration() ?? 0);
-      if (track.duration) { changed(); loadLyrics(); }
+      if (!track.duration) return;
+      if (room.code) room.send({ type: 'duration', uid: track.uid, duration: track.duration });
+      changed();
+      loadLyrics();
     }
   },
   onError(code) {
+    if (room.code && code !== 153) {
+      room.send({ type: 'failed', uid: app.track()?.uid });
+      return toast(`"${app.track()?.title}" nggak bisa diputar di tempatmu. Lagunya dilewati kalau semua orang juga gagal.`);
+    }
     toast(code === 153
       ? 'YouTube menolak pemutar ini (error 153). Matikan pemblokir referrer di browser.'
       : `"${app.track()?.title}" nggak boleh diputar di luar YouTube, jadi dilewati.`);
     if (code !== 153 && ++fails < queue.length) app.next(); // berhenti kalau semua lagu gagal, supaya mode ulang tidak berputar terus
   },
   // Dipanggil mini player
-  start: () => ({ at, resume }),
+  start: () => (room.code ? { at: room.position(), resume: room.playing } : { at, resume }),
   async miniReady(promise) {
     main = { ready, player };
     [ready, player] = [promise, null];
     if (lyricsFor !== app.track() && app.track().duration) loadLyrics(); // mini dibuka sebelum lagu pernah diputar di halaman utama
     const p = await promise;
-    if (ready === promise) player = p;
+    if (ready !== promise) return;
+    player = p;
+    if (room.code) follow();
   },
   miniClosed() {
     document.body.classList.remove('mini-open');
@@ -70,7 +100,9 @@ const app = {
     app.time();
     ({ ready, player } = main);
     main = null;
-    if (app.track()) load(at, resume);
+    if (!app.track()) return;
+    if (room.code) load(room.position(), room.playing);
+    else load(at, resume);
   },
 };
 window.lirika = app;
@@ -96,7 +128,7 @@ async function api(path, params) {
 }
 
 async function load(start = 0, autoplay = true) {
-  const track = app.track();
+  const track = (loaded = app.track());
   at = start;
   if (lyricsFor !== track) track.duration ? loadLyrics() : (app.lyrics = { status: 'loading' });
   document.body.classList.add('has-track');
@@ -106,10 +138,11 @@ async function load(start = 0, autoplay = true) {
     const p = await promise;
     if (ready !== promise) return;
     player = p;
+    if (fresh && room.code) follow(); // posisi room sudah maju selama player dimuat
     if (fresh || app.track() !== track) return;
     p[autoplay ? 'loadVideoById' : 'cueVideoById']({ videoId: track.id, startSeconds: start });
   } catch (e) {
-    ready = null;
+    ready = loaded = null;
     toast(`${e.message}. Cek koneksi internet kamu.`);
   }
 }
@@ -135,13 +168,14 @@ function renderOffset() {
 }
 
 function playAt(i) {
+  if (room.code) return act({ type: 'pick', uid: queue[i].uid });
   index = i;
   changed();
   load();
 }
 
 function changed() {
-  write('queue', { queue, index });
+  if (!room.code) write('queue', { queue, index });
   $('#open-mini').disabled = !app.track();
   $('#clear').hidden = !queue.length;
   $('#queue-empty').hidden = !!queue.length;
@@ -149,7 +183,7 @@ function changed() {
   $('#pl-add').disabled = !app.track();
   $('#queue-list').replaceChildren(...queue.map((track, i) => row(track, {
     current: i === index,
-    label: `Putar ${track.title}`,
+    label: `Putar ${track.title}${track.by ? `, ditambah ${track.by.name}` : ''}`,
     onPlay: () => playAt(i),
     action: { icon: 'x', label: `Hapus ${track.title} dari antrean`, run: () => removeAt(i) },
   })));
@@ -157,6 +191,7 @@ function changed() {
 }
 
 function removeAt(i) {
+  if (room.code) return act({ type: 'remove', uid: queue[i].uid });
   const wasCurrent = i === index;
   queue.splice(i, 1);
   if (i < index) index--;
@@ -169,6 +204,8 @@ function stop(newIndex) {
   index = newIndex;
   at = 0;
   lyricsFor = 0;
+  loaded = null;
+  document.body.classList.remove('has-track');
   player?.stopVideo();
   app.lyrics = { status: 'idle' };
   changed();
@@ -181,6 +218,7 @@ function row(track, { current, label, onPlay, action }) {
   li.querySelector('.name').textContent = track.title;
   li.querySelector('.by').textContent = [track.channel, track.duration && clock(track.duration)].filter(Boolean).join(' · ');
   if (current) li.setAttribute('aria-current', 'true');
+  if (track.by) side.before(avatar(track.by, `Ditambah ${track.by.name}`));
   play.setAttribute('aria-label', label);
   play.addEventListener('click', onPlay);
   side.setAttribute('aria-label', action.label);
@@ -190,18 +228,25 @@ function row(track, { current, label, onPlay, action }) {
   return li;
 }
 
-function renderResults(tracks) {
+let results = [];
+function renderResults(tracks = results) {
+  results = tracks;
   $('#results').replaceChildren(...tracks.map((track) => row(track, {
-    label: `Putar ${track.title} sekarang`,
-    onPlay: () => { queue.splice(index + 1, 0, { ...track }); playAt(index + 1); },
-    action: {
-      icon: 'plus', label: `Tambah ${track.title} ke antrean`,
-      run: () => {
-        queue.push({ ...track });
-        if (index < 0) playAt(0); else { changed(); toast(`"${track.title}" masuk antrean.`); }
-      },
+    label: room.code ? `Tambah ${track.title} ke antrean room` : `Putar ${track.title} sekarang`,
+    onPlay: () => {
+      if (room.code) return add([track]);
+      queue.splice(index + 1, 0, { ...track });
+      playAt(index + 1);
     },
+    action: { icon: 'plus', label: `Tambah ${track.title} ke antrean`, run: () => add([track]) },
   })));
+}
+
+function add(tracks) {
+  const note = tracks.length > 1 ? `${tracks.length} lagu masuk antrean.` : `"${tracks[0].title}" masuk antrean.`;
+  if (room.code) return act({ type: 'add', tracks: tracks.map(saved) }) && toast(note);
+  queue.push(...tracks.map((track) => ({ ...track })));
+  if (index < 0) playAt(0); else { changed(); toast(note); }
 }
 
 let searchNo = 0;
@@ -233,12 +278,20 @@ $('#offset').addEventListener('click', (e) => {
   write('offsets', offsets);
   renderOffset();
 });
-$('#tabs').addEventListener('click', (e) => {
-  const tab = e.target.dataset.tab;
-  if (!tab) return;
-  document.body.dataset.tab = tab;
-  for (const b of $('#tabs').children) b.setAttribute('aria-pressed', b === e.target);
-});
+// `tab` untuk layar kecil, `side` untuk kolom kanan di layar lebar.
+function showTab(tab) {
+  const { dataset } = document.body;
+  dataset.tab = tab;
+  if (tab === 'queue' || tab === 'chat') dataset.side = tab;
+  for (const b of document.querySelectorAll('button[data-tab]')) {
+    b.setAttribute('aria-pressed', b.dataset.tab === (b.closest('#tabs') ? dataset.tab : dataset.side));
+  }
+  if (tab !== 'chat') return;
+  room.seen();
+  $('#chat-log').scrollTop = 1e9;
+}
+for (const b of document.querySelectorAll('button[data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
+$('#start-solo').addEventListener('click', () => { showTab('search'); $('#q').focus(); });
 
 function renderMode() {
   $('#shuffle').setAttribute('aria-pressed', mode.shuffle);
@@ -262,6 +315,7 @@ $('#repeat').addEventListener('click', () => {
 
 function playPlaylist(list, i = mode.shuffle ? Math.floor(Math.random() * list.tracks.length) : 0) {
   if (!list.tracks.length) return;
+  if (room.code) return add(list.tracks);
   queue = list.tracks.map((track) => ({ ...track }));
   index = i;
   if (mode.shuffle) ({ queue, index } = shuffled(queue, index));
@@ -277,19 +331,22 @@ function renderPlaylists() {
   $('#pl-title').textContent = opened?.name ?? 'Playlist';
   $('#pl-back').hidden = $('#pl-actions').hidden = !opened;
   $('#pl-form').hidden = !!opened;
+  $('#pl-play').textContent = room.code ? 'Tambah semua' : 'Putar';
   const items = opened ? opened.tracks : playlists;
   $('#pl-note').hidden = !!items.length;
   $('#pl-note').textContent = opened ? 'Playlist ini kosong.' : 'Isi antrean dulu, lalu simpan jadi playlist di sini.';
   $('#pl-list').replaceChildren(...(opened
     ? opened.tracks.map((track, i) => row(track, {
-      label: `Putar ${track.title}`,
-      onPlay: () => playPlaylist(opened, i),
+      label: room.code ? `Tambah ${track.title} ke antrean room` : `Putar ${track.title}`,
+      onPlay: () => (room.code ? add([track]) : playPlaylist(opened, i)),
       action: { icon: 'x', label: `Hapus ${track.title} dari playlist`, run: () => { opened.tracks.splice(i, 1); savePlaylists(); } },
     }))
     : playlists.map((list) => row({ id: list.tracks[0]?.id, title: list.name, channel: `${list.tracks.length} lagu` }, {
       label: `Buka playlist ${list.name}`,
       onPlay: () => { opened = list; renderPlaylists(); },
-      action: { icon: 'play', label: `Putar playlist ${list.name}`, run: () => playPlaylist(list) },
+      action: room.code
+        ? { icon: 'plus', label: `Tambah playlist ${list.name} ke antrean room`, run: () => playPlaylist(list) }
+        : { icon: 'play', label: `Putar playlist ${list.name}`, run: () => playPlaylist(list) },
     }))));
 }
 
@@ -320,6 +377,74 @@ $('#pl-delete').addEventListener('click', () => {
   savePlaylists();
 });
 
+// Room
+const act = (msg) => room.send(msg) || void toast('Lagi menyambung ulang ke room. Coba sebentar lagi.');
+
+const room = createRoom({
+  me: read('me', null) ?? { key: crypto.randomUUID(), name: '' },
+  saveMe: (me) => write('me', me),
+  toast,
+  onEnter() {
+    solo = { queue, index };
+    queue = [];
+    stop(-1);
+    refreshLabels();
+  },
+  onState(state, moved) {
+    const before = app.track();
+    // Objek lagu dipakai ulang supaya lirik dan player tidak dimuat lagi tiap ada kabar dari room.
+    const known = new Map(queue.map((track) => [track.uid, track]));
+    queue = state.queue.map((track) => Object.assign(known.get(track.uid) ?? {}, track));
+    index = queue.findIndex((track) => track.uid === state.current);
+    const track = app.track();
+    if (!track) return before ? stop(-1) : changed();
+    changed();
+    if (track !== loaded) load(room.position(), room.playing);
+    else if (moved) follow();
+    if (track.duration && lyricsFor !== track) loadLyrics();
+  },
+  onLeave() {
+    ({ queue, index } = solo);
+    stop(index);
+    showTab(document.body.dataset.tab === 'chat' ? 'search' : document.body.dataset.tab);
+    document.body.dataset.side = 'queue';
+    refreshLabels();
+  },
+});
+
+function refreshLabels() {
+  renderResults();
+  renderPlaylists();
+}
+
+const drift = () => Math.abs(player.getCurrentTime() - room.position()) > 1.5;
+
+// Menyamakan player ini dengan room.
+function follow() {
+  const track = app.track();
+  if (!player || !track) return;
+  const state = player.getPlayerState();
+  if (room.playing) {
+    if (drift()) player.seekTo(room.position(), true);
+    if (![1, 3].includes(state)) player.playVideo();
+  } else if ([1, 2, 3].includes(state)) {
+    player.pauseVideo();
+    if (drift()) player.seekTo(room.position(), true);
+  } else player.cueVideoById({ videoId: track.id, startSeconds: room.position() }); // seekTo di sini malah memutar videonya
+}
+
+let behind = 0;
+setInterval(() => {
+  const track = app.track();
+  if (!room.code || !track || !player) return;
+  // Cadangan kalau tidak ada player yang sempat melapor lagunya selesai.
+  if (room.playing && track.duration && room.position() > track.duration + 2) return room.send({ type: 'ended', uid: track.uid });
+  const state = player.getPlayerState();
+  if (state === 1 && (!room.playing || drift())) follow();
+  behind = room.playing && ![1, 3].includes(state) ? behind + 1 : 0;
+  if (behind === 2) toast('Room lagi muter lagu. Tekan putar untuk ikut dengerin.');
+}, 5000);
+
 let win;
 $('#open-mini').addEventListener('click', async () => {
   if (document.body.classList.contains('mini-open')) return win.close();
@@ -340,7 +465,7 @@ $('#open-mini').addEventListener('click', async () => {
   if (!window.documentPictureInPicture) return;
   win.lirika = app;
   win.document.title = 'Lirika';
-  win.document.body.style.cssText = 'margin:0;background:#121316';
+  win.document.body.style.cssText = 'margin:0;background:#14111b';
   // YouTube menolak iframe tanpa referrer, jadi player ditaruh di halaman /mini, bukan langsung di jendela PiP.
   const frame = win.document.createElement('iframe');
   frame.src = new URL('/mini', location.href);

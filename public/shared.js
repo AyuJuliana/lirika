@@ -45,6 +45,28 @@ export async function createPlayer(el, app, start, autoplay = true) {
   });
 }
 
+// Warna paling hidup dari sampul video, untuk mewarnai tombol dan lirik.
+async function vividColor(id) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = `https://i.ytimg.com/vi/${id}/default.jpg`;
+  await img.decode();
+  const ctx = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }).getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, 32, 24);
+  const { data } = ctx.getImageData(0, 0, 32, 24);
+  const hues = Array.from({ length: 12 }, () => [0, 0, 0, 0]); // [bobot, r, g, b] per rentang warna
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = data.subarray(i, i + 3);
+    const max = Math.max(r, g, b), chroma = max - Math.min(r, g, b);
+    if (chroma < 30) continue;
+    const hue = max === r ? ((g - b) / chroma + 6) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
+    const bin = hues[Math.floor(hue * 2) % 12];
+    [chroma, r * chroma, g * chroma, b * chroma].forEach((v, n) => { bin[n] += v; });
+  }
+  const [weight, ...rgb] = hues.reduce((a, b) => (b[0] > a[0] ? b : a));
+  return weight ? `oklch(from rgb(${rgb.map((v) => Math.round(v / weight)).join(' ')}) .82 .14 h)` : '';
+}
+
 const MESSAGES = {
   idle: 'Liriknya muncul di sini begitu lagu diputar.',
   loading: 'Mencari lirik…',
@@ -66,7 +88,7 @@ export function mountNowPlaying(root, app) {
   seek.addEventListener('change', () => { dragging = false; app.seek(+seek.value); });
   box.addEventListener('click', (e) => {
     const line = e.target.closest('[data-t]');
-    if (line) { touched = 0; app.seek(+line.dataset.t + app.offset()); }
+    if (line) { touched = 0; app.seekLine(+line.dataset.t + app.offset()); }
   });
   for (const type of ['wheel', 'touchmove']) box.addEventListener(type, () => { touched = Date.now(); }, { passive: true });
 
@@ -90,6 +112,8 @@ export function mountNowPlaying(root, app) {
       el('title').textContent = track?.title ?? 'Belum ada lagu';
       el('channel').textContent = track?.channel ?? '';
       root.style.setProperty('--art', track ? `url(https://i.ytimg.com/vi/${track.id}/mqdefault.jpg)` : 'none');
+      const paint = (color) => { if (app.track() === track) root.style.setProperty('--accent', color); };
+      if (track) vividColor(track.id).then(paint, () => paint('')); else paint('');
     }
     if (app.lyrics !== shownLyrics) renderLyrics(shownLyrics = app.lyrics);
 

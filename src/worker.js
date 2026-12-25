@@ -1,5 +1,7 @@
 import { guessSong, pickLyrics } from './lyrics.js';
 
+export { Room } from './room.js';
+
 const json = (data, status = 200, maxAge = 0) =>
   Response.json(data, { status, headers: { 'Cache-Control': maxAge ? `public, max-age=${maxAge}` : 'no-store' } });
 
@@ -80,6 +82,24 @@ async function lyrics(url) {
   return json({ synced: best.syncedLyrics, plain: best.plainLyrics }, 200, 86400);
 }
 
+// Tanpa 0, O, 1, I, dan L supaya kodenya gampang dibacakan.
+const LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const roomOf = (env, code) => env.ROOMS.get(env.ROOMS.idFromName(code));
+
+async function createRoom(env) {
+  for (let i = 0; i < 3; i++) {
+    const code = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => LETTERS[b % LETTERS.length]).join('');
+    const res = await roomOf(env, code).fetch('https://room/', { method: 'POST' });
+    if (res.status === 201) return json({ code }, 201);
+  }
+  throw new Error('kode room bentrok');
+}
+
+function joinRoom(request, env, code) {
+  if (request.headers.get('Upgrade') !== 'websocket') return json({ error: 'websocket' }, 426);
+  return roomOf(env, code).fetch(request);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -87,6 +107,9 @@ export default {
       if (url.pathname === '/api/search') return await search(url, env, request.cf?.country);
       if (url.pathname === '/api/video') return await video(url);
       if (url.pathname === '/api/lyrics') return await lyrics(url);
+      if (url.pathname === '/api/room' && request.method === 'POST') return await createRoom(env);
+      const code = url.pathname.match(/^\/api\/room\/([2-9A-HJKMNP-Z]{6})$/)?.[1];
+      if (code) return await joinRoom(request, env, code);
     } catch (e) {
       console.error(url.pathname, e.message);
       return json({ error: 'upstream' }, 502);

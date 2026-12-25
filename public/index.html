@@ -4,23 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lirika</title>
-<meta name="description" content="Putar lagu dari YouTube sambil lihat liriknya.">
-<meta name="theme-color" content="#121316">
+<meta name="description" content="Putar lagu dari YouTube sambil lihat liriknya, sendiri atau bareng teman dalam satu room.">
+<meta name="theme-color" content="#14111b">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
 </head>
-<body data-tab="search">
+<body data-tab="lyrics" data-side="queue">
 <svg hidden>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 </svg>
-<template id="row"><li><button class="pick"><img alt="" width="64" height="36" loading="lazy"><span><span class="name"></span><span class="by"></span></span></button><button class="icon"><svg aria-hidden="true"><use/></svg></button></li></template>
+<template id="row"><li><button class="pick"><span class="thumb"><img alt="" width="64" height="36" loading="lazy"><i class="eq"><b></b><b></b><b></b></i></span><span class="text"><span class="name"></span><span class="by"></span></span></button><button class="icon"><svg aria-hidden="true"><use/></svg></button></li></template>
+
+<header class="top">
+  <h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16" opacity=".45"/><path class="lit" d="M4 12h16"/><path d="M4 17h9" opacity=".45"/></svg><span>Lirika</span></h1>
+  <div class="segmented" role="group" aria-label="Cara dengerin">
+    <button id="solo" aria-pressed="true">Sendiri</button>
+    <button id="together" aria-pressed="false">Bareng</button>
+  </div>
+  <div class="roombar">
+    <span id="room-status" role="status"></span>
+    <div id="people" class="room-only" role="img"></div>
+    <button class="invite room-only" aria-label="Undang teman ke room ini"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V4M8 7.5L12 3.5l4 4M5 12v7h14v-7"/></svg><span>Undang</span> <b class="room-code"></b></button>
+  </div>
+</header>
 
 <section class="search" aria-label="Cari lagu">
-  <h1>Lirika</h1>
   <form id="search" role="search">
     <input id="q" type="search" aria-label="Judul lagu, artis, atau link YouTube" placeholder="Lagu, artis, atau link YouTube" autocomplete="off" maxlength="200">
     <button>Cari</button>
@@ -41,6 +53,18 @@
 </section>
 
 <section class="lyrics" aria-label="Lirik">
+  <div class="welcome">
+    <p class="reel"><span>Cari lagunya,</span><span>baca liriknya,</span><span>ajak temannya.</span></p>
+    <div class="choices solo-only">
+      <button id="start-solo"><strong>Dengerin sendiri</strong><span>Antrean dan playlist milikmu.</span></button>
+      <button id="start-room"><strong>Dengerin bareng</strong><span>Satu antrean buat semua, plus chat.</span></button>
+    </div>
+    <div class="ticket room-only">
+      <div><span>Kode room</span><b class="room-code"></b></div>
+      <button class="invite">Salin link undangan</button>
+      <p>Kirim link-nya ke teman, lalu cari lagu pertama. Siapa pun di room bisa menambah lagu dan mengatur pemutaran.</p>
+    </div>
+  </div>
   <div data-np="lyrics" class="lines" tabindex="0"></div>
   <div id="offset" hidden>
     <span>Lirik kurang pas?</span>
@@ -56,21 +80,35 @@
   <p class="in-mini">Lagi diputar di mini player.</p>
 </section>
 
-<section class="queue" aria-label="Antrean">
-  <header><h2>Antrean</h2><button id="clear" hidden>Kosongkan</button></header>
-  <p id="queue-empty" class="note">Tekan tombol tambah di hasil pencarian untuk mengisi antrean.</p>
-  <ol id="queue-list" class="tracks"></ol>
-</section>
+<div class="side">
+  <div id="side-tabs" class="segmented room-only" role="group" aria-label="Antrean atau chat">
+    <button data-tab="queue" aria-pressed="true">Antrean</button>
+    <button data-tab="chat" aria-pressed="false">Chat <span class="unread"></span></button>
+  </div>
+  <section class="queue" aria-label="Antrean">
+    <header><h2>Antrean</h2><button id="clear" class="solo-only" hidden>Kosongkan</button></header>
+    <p id="queue-empty" class="note">Tekan tombol tambah di hasil pencarian untuk mengisi antrean.</p>
+    <ol id="queue-list" class="tracks"></ol>
+  </section>
+  <section class="chat room-only" aria-label="Chat room">
+    <header><h2>Chat</h2></header>
+    <ol id="chat-log" role="log" tabindex="0" aria-label="Pesan"></ol>
+    <form id="chat-form">
+      <input id="chat-text" aria-label="Tulis pesan" placeholder="Tulis pesan" autocomplete="off" maxlength="500">
+      <button aria-label="Kirim"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </section>
+</div>
 
 <footer class="bar">
   <div class="now"><strong data-np="title"></strong><span data-np="channel"></span></div>
   <div class="transport">
     <div class="buttons">
-      <button id="shuffle" class="icon mode" aria-label="Acak" title="Acak"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+      <button id="shuffle" class="icon mode solo-only" aria-label="Acak" title="Acak"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
       <button data-np="prev" class="icon" aria-label="Lagu sebelumnya"><svg aria-hidden="true" class="fill" viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
       <button data-np="play" class="play" aria-label="Putar"><svg aria-hidden="true" class="fill" viewBox="0 0 24 24"><path class="on" d="M7 4v16l13-8z"/><path class="off" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
       <button data-np="next" class="icon" aria-label="Lagu berikutnya"><svg aria-hidden="true" class="fill" viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
-      <button id="repeat" class="icon mode"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/><path class="satu" d="M10.5 10.5L12.5 9.5V14.5"/></svg></button>
+      <button id="repeat" class="icon mode solo-only"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/><path class="satu" d="M10.5 10.5L12.5 9.5V14.5"/></svg></button>
     </div>
     <div class="seek"><span data-np="time">0:00</span><input data-np="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Posisi lagu"><span data-np="total">0:00</span></div>
   </div>
@@ -78,11 +116,24 @@
 </footer>
 
 <nav id="tabs" aria-label="Panel">
-  <button data-tab="search" aria-pressed="true">Cari</button>
+  <button data-tab="search" aria-pressed="false">Cari</button>
   <button data-tab="playlists" aria-pressed="false">Playlist</button>
-  <button data-tab="lyrics" aria-pressed="false">Lirik</button>
+  <button data-tab="lyrics" aria-pressed="true">Lirik</button>
   <button data-tab="queue" aria-pressed="false">Antrean</button>
+  <button data-tab="chat" class="room-only" aria-pressed="false">Chat <span class="unread"></span></button>
 </nav>
+
+<dialog id="room-dialog" aria-labelledby="room-title">
+  <form id="room-form">
+    <h2 id="room-title">Dengerin bareng</h2>
+    <p>Lagunya jalan barengan di semua layar, antreannya diisi siapa saja, dan bisa sambil ngobrol.</p>
+    <label>Nama kamu<input id="room-name" autocomplete="nickname" maxlength="24"></label>
+    <label>Kode atau link room<input id="room-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Kosongkan untuk buat room baru" maxlength="200"></label>
+    <p id="room-error" role="alert"></p>
+    <div><button type="button" id="room-cancel">Batal</button><button id="room-submit">Buat room baru</button></div>
+    <p class="note">Siapa pun yang punya link bisa masuk. Room dan chat-nya terhapus sehari setelah semua orang keluar.</p>
+  </form>
+</dialog>
 <p id="toast" role="status"></p>
 </body>
 </html>
