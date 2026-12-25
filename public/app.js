@@ -53,7 +53,7 @@ const app = {
   },
   miniClosed() {
     document.body.classList.remove('mini-open');
-    $('#open-mini').textContent = 'Mini player';
+    $('#open-mini span').textContent = 'Mini player';
     if (!main) return;
     resume = app.playing() && !document.hidden;
     app.time();
@@ -243,7 +243,7 @@ $('#open-mini').addEventListener('click', async () => {
   if (!win) return toast('Browser memblokir mini player. Izinkan popup untuk situs ini, lalu coba lagi.');
   player?.pauseVideo();
   document.body.classList.add('mini-open');
-  $('#open-mini').textContent = 'Tutup mini';
+  $('#open-mini span').textContent = 'Tutup mini';
   if (!window.documentPictureInPicture) return;
   win.senandung = app;
   win.document.title = 'Senandung';
